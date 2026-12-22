@@ -23,6 +23,7 @@ The dashboard provides the following information:
 - **Resource Limits Usage**: Displays how close containers are to their established limits.
 - **Average Resource Idle Percentage**: Visualizes unused resources in the selected namespace.
 - **Optimal Resource Ratio**: Calculates the ideal RAM to CPU ratio based on data for the selected time range.
+  Shows no data if the selected containers use no CPU.
 - **Resource Usage Graphs**: Show resource usage dynamics over time.
 - **Recommendations Table**: Compares current requests and limits with recommended values based on historical data.
 

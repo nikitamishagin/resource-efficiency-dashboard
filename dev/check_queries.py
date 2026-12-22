@@ -19,10 +19,11 @@ from concurrent.futures import ThreadPoolExecutor
 NAMESPACE = "red-test"
 WORKLOADS = ["alpine", "nginx-alpine", "redis", "fake-load", "throttled", "no-limits", "multi-container"]
 SCOPES = {"all": ".+", **{name: f"{name}-.+" for name in WORKLOADS}}
-# (workload, panel id, refId) without data by design: there are no limits to compare with.
+# (workload, panel id, refId) without data by design: no-limits has no limits to compare with,
+# and the resources ratio (panel 12) can't be calculated for idle workloads without CPU usage.
 EXPECTED_EMPTY = {("no-limits", panel, "A") for panel in (28, 29, 13, 14, 32)} | {
     ("no-limits", 30, ref) for ref in "EFG"
-}
+} | {(workload, 12, "A") for workload in ("alpine", "nginx-alpine")}
 AUTH = "Basic " + base64.b64encode(b"admin:admin").decode()
 
 
@@ -86,7 +87,7 @@ def main():
             return f"query error: {error}"
         if any(math.isfinite(v) for v in values):
             return None
-        if (scope, panel["id"], target["refId"]) in EXPECTED_EMPTY:
+        if not values and (scope, panel["id"], target["refId"]) in EXPECTED_EMPTY:
             return None
         return "only NaN or Inf" if values else "empty result"
 

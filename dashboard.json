@@ -566,7 +566,7 @@
           },
           "editorMode": "code",
           "exemplar": false,
-          "expr": "(\n  sum(\n    quantile_over_time(\n      0.75,\n      sum(\n        container_memory_working_set_bytes{namespace=\"$namespace\", pod=~\"$pod\", container=~\"$container\"}\n      )\n    [$period:]) /1024/1024/1024\n  )\n  /\n  sum(\n    quantile_over_time(\n      0.75,\n      sum(\n        rate(\n          container_cpu_usage_seconds_total{namespace=\"$namespace\", pod=~\"$pod\", container=~\"$container\"}\n        [5m])\n      )\n    [$period:])\n  )\n)",
+          "expr": "(\n  sum(\n    quantile_over_time(\n      0.75,\n      sum(\n        container_memory_working_set_bytes{namespace=\"$namespace\", pod=~\"$pod\", container=~\"$container\"}\n      )\n    [$period:]) /1024/1024/1024\n  )\n  /\n  (sum(\n    quantile_over_time(\n      0.75,\n      sum(\n        rate(\n          container_cpu_usage_seconds_total{namespace=\"$namespace\", pod=~\"$pod\", container=~\"$container\"}\n        [5m])\n      )\n    [$period:])\n  ) > 0)\n)",
           "instant": false,
           "legendFormat": "{{namespace}}",
           "range": true,
