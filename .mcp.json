@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "grafana": {
+      "command": "bash",
+      "args": [
+        "-c",
+        "GRAFANA_URL=\"http://$(minikube -p minikube ip):30300\" exec uvx mcp-grafana==2.10.0 --disable-write --enabled-tools=datasource,prometheus,dashboard,rendering --usage-stats=disabled"
+      ],
+      "env": {
+        "GRAFANA_USERNAME": "admin",
+        "GRAFANA_PASSWORD": "admin"
+      }
+    }
+  }
+}
