@@ -37,51 +37,18 @@ Edit `dashboard.json`, then import it into the local Grafana:
 dev/deploy-dashboard.sh
 ```
 
-After that, you can import the dashboard from the `dashboard.json` file. To do this, go to the Grafana dashboard at
-`http://<your-minikube-ip>:30300` and log in with the password `admin`. Then open the `Configuration` tab in the left
-menu and click the `+` button in the upper right corner. Select `Import` and upload the `dashboard.json` file.
-
-Now you can add a test workload to your cluster to get some metrics. For example, you can use the following command:
+Before submitting a PR, run all checks:
 
 ```bash
-kubectl apply -f - <<EOF
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: fake-load
-spec:
-  replicas: 3
-  selector:
-    matchLabels:
-      app: fake-load
-  template:
-    metadata:
-      labels:
-        app: fake-load
-    spec:
-      containers:
-        - name: fake-load
-          image: alpine:3.20
-          imagePullPolicy: IfNotPresent
-          command: ["/bin/sh", "-c"]
-          args:
-            - |
-              set -eu
-              apk add --no-cache stress-ng >/dev/null
-              echo "Starting ~40m CPU and 40Mi memory load"
-              while true; do
-                stress-ng --cpu 1 --cpu-load 4 --vm 1 --vm-bytes 40M --vm-keep --timeout 60s
-                echo "Pause 30s"
-                sleep 30
-              done
-          resources:
-            requests:
-              cpu: "30m"
-              memory: "30Mi"
-            limits:
-              cpu: "100m"
-              memory: "100Mi"
-EOF
+dev/check.sh
 ```
 
-Your development environment is ready! New metrics will be available in the dashboard after a few minutes.
+It validates the JSON, imports the dashboard, runs every panel query for each test workload, and saves images to
+`dev/out/`. Look at the images to make sure that the panels are displayed correctly. After a fresh installation, the
+script waits a few minutes for the first metrics.
+
+## Claude Code
+
+The repository includes a configuration for [Claude Code](https://claude.com/claude-code): project rules in `CLAUDE.md`,
+the `test-dashboard` skill, the Grafana skills plugin and a read-only Grafana MCP server. Agents are not allowed to
+commit or push; you do this yourself.
