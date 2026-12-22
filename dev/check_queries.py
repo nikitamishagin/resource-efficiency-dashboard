@@ -17,7 +17,9 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 NAMESPACE = "red-test"
-WORKLOADS = ["alpine", "nginx-alpine", "redis", "fake-load", "throttled", "no-limits", "multi-container"]
+WORKLOADS = [
+    "alpine", "nginx-alpine", "redis", "fake-load", "throttled", "periodic", "no-limits", "multi-container"
+]
 SCOPES = {"all": ".+", **{name: f"{name}-.+" for name in WORKLOADS}}
 # (workload, panel id, refId) without data by design: no-limits has no limits to compare with,
 # and the resources ratio (panel 12) and the CPU throttle rate (panel 32) can't be calculated
