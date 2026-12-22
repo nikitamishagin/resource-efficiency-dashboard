@@ -20,7 +20,8 @@ The dashboard provides the following information:
 
 - **Resource Requests Usage**: Shows how efficiently the requested CPU and RAM resources are being used (in
   percentages).
-- **Resource Limits Usage**: Displays how close containers are to their established limits.
+- **Resource Limits Usage**: Displays how close containers are to their established limits. The gauges show the average
+  of per-container values and don't count containers without limits.
 - **Average Resource Idle Percentage**: Visualizes unused resources in the selected namespace.
 - **Optimal Resource Ratio**: Calculates the ideal RAM to CPU ratio based on data for the selected time range.
   Shows no data if the selected containers use no CPU.
@@ -145,8 +146,8 @@ With target = 70%, HPA tends to drive average usage to ≈ 0.7 × requests per r
 - If you set requests too low, the utilization metric will be inflated and HPA will overinflate the replica count.
 - If you set requests too high, utilization will drop — you’ll get fewer replicas and “fat” pods.
 
-First, calibrate requests using the dashboard’s metrics (stable average and quantile peaks), then set the target (
-typically 60–75% for CPU, 60–80% for memory) and validate HPA’s behavior.
+First, calibrate requests using the dashboard’s metrics (stable average and quantile peaks), then set the target
+(typically 60–75% for CPU, 60–80% for memory) and validate HPA’s behavior.
 
 - If you see frequent up-scales without actual overload, increase the container’s requests or the HPA target.
 - If CPU throttling is high, increase the CPU limit (and requests if sustained real peaks are present).
