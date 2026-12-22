@@ -1,0 +1,17 @@
+name: Bug report
+description: A panel, query or recommendation works incorrectly
+labels: [bug]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What is wrong?
+      description: Name the panel, and describe what it shows and what you expected. A screenshot helps.
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Grafana, Prometheus and Kubernetes versions, if you know them.
+      placeholder: Grafana 12.3.1, Prometheus 3.x, Kubernetes 1.3x

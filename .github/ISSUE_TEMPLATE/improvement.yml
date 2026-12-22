@@ -1,0 +1,11 @@
+name: Improvement
+description: Suggest a new panel, a change or better documentation
+labels: [enhancement]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What would you like to improve?
+      description: Describe the change and the problem it solves.
+    validations:
+      required: true
