@@ -129,6 +129,7 @@ As a result, the dashboard uses a special approach to determining the limit and 
 When setting CPU limits for your containers, always check the throttling panel. If you don’t see throttling on the
 chart, be aware that the recommended value may be underestimated. If you see a very high throttling percentage, the
 value is ambiguous. In both cases, you will likely need to adjust the values again to arrive at a more accurate limit.
+The panel shows no data for containers that have had no CPU periods in the last 5 minutes, such as idle ones.
 
 Finding the smallest CPU limit at which throttling tends toward zero is the ideal scenario.
 
