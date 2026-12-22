@@ -877,7 +877,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "sum(\n  rate(\n    container_cpu_cfs_throttled_periods_total{namespace=\"$namespace\",pod=~\"$pod\",container=~\"$container\"}[5m]\n  )\n) by (namespace, pod, container)\n/\nsum(\n  rate(\n    container_cpu_cfs_periods_total{namespace=\"$namespace\",pod=~\"$pod\",container=~\"$container\"}[5m]\n  )\n) by (namespace, pod, container)\n* 100",
+          "expr": "sum(\n  rate(\n    container_cpu_cfs_throttled_periods_total{namespace=\"$namespace\",pod=~\"$pod\",container=~\"$container\"}[5m]\n  )\n) by (namespace, pod, container)\n/\n(sum(\n  rate(\n    container_cpu_cfs_periods_total{namespace=\"$namespace\",pod=~\"$pod\",container=~\"$container\"}[5m]\n  )\n) by (namespace, pod, container) > 0)\n* 100",
           "legendFormat": "{{pod}}/{{container}}",
           "range": true,
           "refId": "A"

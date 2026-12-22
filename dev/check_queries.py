@@ -20,10 +20,11 @@ NAMESPACE = "red-test"
 WORKLOADS = ["alpine", "nginx-alpine", "redis", "fake-load", "throttled", "no-limits", "multi-container"]
 SCOPES = {"all": ".+", **{name: f"{name}-.+" for name in WORKLOADS}}
 # (workload, panel id, refId) without data by design: no-limits has no limits to compare with,
-# and the resources ratio (panel 12) can't be calculated for idle workloads without CPU usage.
+# and the resources ratio (panel 12) and the CPU throttle rate (panel 32) can't be calculated
+# for idle workloads without CPU usage.
 EXPECTED_EMPTY = {("no-limits", panel, "A") for panel in (28, 29, 13, 14, 32)} | {
     ("no-limits", 30, ref) for ref in "EFG"
-} | {(workload, 12, "A") for workload in ("alpine", "nginx-alpine")}
+} | {(workload, panel, "A") for workload in ("alpine", "nginx-alpine") for panel in (12, 32)}
 AUTH = "Basic " + base64.b64encode(b"admin:admin").decode()
 
 
