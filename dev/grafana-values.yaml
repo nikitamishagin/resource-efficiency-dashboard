@@ -1,0 +1,33 @@
+# Grafana values for the local test cluster. Credentials here are for local use only.
+image:
+  tag: "12.3.1" # same version as __requires in dashboard.json
+adminPassword: admin
+testFramework:
+  enabled: false
+service:
+  type: NodePort
+  nodePort: 30300
+datasources:
+  datasources.yaml:
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        uid: prometheus
+        type: prometheus
+        access: proxy
+        url: http://prometheus-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090
+        isDefault: true
+        jsonData:
+          timeInterval: 30s
+imageRenderer:
+  enabled: true
+  token: local-renderer-token # fixed, otherwise it changes on every helm upgrade
+  image:
+    tag: v5.12.15
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi

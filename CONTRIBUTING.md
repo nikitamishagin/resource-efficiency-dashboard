@@ -13,40 +13,28 @@ queries, and dashboard structure and verify your changes before submitting a PR.
 
 ## How to prepare the local development environment
 
-To prepare the development environment, you can use the following commands on your kubernetes cluster. I recommend using
-minikube.
-
-Install Prometheus:
+You need `minikube`, `kubectl`, `helm`, `jq`, `curl` and Python 3. Start the cluster and install everything:
 
 ```bash
-helm upgrade --install --create-namespace prometheus prometheus-community/prometheus \
-  --namespace monitoring \
-  --set alertmanager.enabled=false \
-  --set pushgateway.enabled=false \
-  --set nodeExporter.enabled=true \
-  --set kubeStateMetrics.enabled=true \
-  --set server.service.type=NodePort \
-  --set server.service.nodePort=30090 \
-  --set server.global.scrape_interval="30s" \
-  --set 'server.metricRelabelings[0].action=replace' \
-  --set 'server.metricRelabelings[0].target_label=cluster' \
-  --set 'server.metricRelabelings[0].replacement=minikube'
+minikube start
+dev/setup.sh
 ```
 
-Install Grafana:
+The script works only with the `minikube` context. It installs:
+
+- Prometheus from the `kube-prometheus-stack` chart, available at `http://<your-minikube-ip>:30090`;
+- Grafana with the image renderer, available at `http://<your-minikube-ip>:30300` (login `admin`, password `admin`);
+- test workloads in the `red-test` namespace, see `dev/workloads.yaml`.
+
+If the cluster already has a `prometheus` or `grafana` release from another chart or version, the script stops and lists
+it.
+
+## How to test your changes
+
+Edit `dashboard.json`, then import it into the local Grafana:
 
 ```bash
-helm upgrade --install grafana grafana/grafana --create-namespace \
-  --namespace monitoring \
-  --set service.type=NodePort \
-  --set service.nodePort=30300 \
-  --set adminPassword='admin' \
-  --set="datasources.datasources\.yaml.apiVersion=1" \
-  --set="datasources.datasources\.yaml.datasources[0].name=Prometheus" \
-  --set="datasources.datasources\.yaml.datasources[0].type=prometheus" \
-  --set="datasources.datasources\.yaml.datasources[0].url=http://prometheus-server.monitoring.svc.cluster.local" \
-  --set="datasources.datasources\.yaml.datasources[0].access=proxy" \
-  --set="datasources.datasources\.yaml.datasources[0].isDefault=true"
+dev/deploy-dashboard.sh
 ```
 
 After that, you can import the dashboard from the `dashboard.json` file. To do this, go to the Grafana dashboard at

@@ -1,0 +1,276 @@
+# Test workloads. Each one covers a different case on the dashboard.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: red-test
+---
+# Idle and over-provisioned.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: alpine
+  namespace: red-test
+  labels:
+    app: alpine
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: alpine
+  template:
+    metadata:
+      labels:
+        app: alpine
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+        - name: alpine
+          image: alpine:3.23
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "while true; do sleep 3600; done"]
+          resources:
+            requests:
+              cpu: "20m"
+              memory: "20Mi"
+            limits:
+              cpu: "200m"
+              memory: "50Mi"
+---
+# DaemonSet owner, limits far above requests.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: nginx-alpine
+  namespace: red-test
+  labels:
+    app: nginx-alpine
+spec:
+  selector:
+    matchLabels:
+      app: nginx-alpine
+  template:
+    metadata:
+      labels:
+        app: nginx-alpine
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:alpine
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 80
+          resources:
+            requests:
+              cpu: "30m"
+              memory: "64Mi"
+            limits:
+              cpu: "400m"
+              memory: "256Mi"
+---
+# StatefulSet owner, over-provisioned memory.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: redis
+  namespace: red-test
+  labels:
+    app: redis
+spec:
+  serviceName: redis
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis
+  template:
+    metadata:
+      labels:
+        app: redis
+    spec:
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          imagePullPolicy: IfNotPresent
+          args: ["--appendonly", "yes"]
+          ports:
+            - name: redis
+              containerPort: 6379
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+          volumeMounts:
+            - name: data
+              mountPath: /data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: red-test
+  labels:
+    app: redis
+spec:
+  clusterIP: None
+  selector:
+    app: redis
+  ports:
+    - name: redis
+      port: 6379
+      targetPort: 6379
+---
+# Steady CPU and memory load above requests.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fake-load
+  namespace: red-test
+  labels:
+    app: fake-load
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: fake-load
+  template:
+    metadata:
+      labels:
+        app: fake-load
+    spec:
+      containers:
+        - name: fake-load
+          image: alpine:3.20
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -eu
+              apk add --no-cache stress-ng >/dev/null
+              echo "Starting ~40m CPU and 40Mi memory load"
+              while true; do
+                stress-ng --cpu 1 --cpu-load 4 --vm 1 --vm-bytes 40M --vm-keep --timeout 60s
+                echo "Pause 30s"
+                sleep 30
+              done
+          resources:
+            requests:
+              cpu: "30m"
+              memory: "30Mi"
+            limits:
+              cpu: "100m"
+              memory: "100Mi"
+---
+# Always busy, so constantly throttled at its CPU limit.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: throttled
+  namespace: red-test
+  labels:
+    app: throttled
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: throttled
+  template:
+    metadata:
+      labels:
+        app: throttled
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+        - name: busy
+          image: alpine:3.23
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "while true; do :; done"]
+          resources:
+            requests:
+              cpu: "20m"
+              memory: "16Mi"
+            limits:
+              cpu: "50m"
+              memory: "32Mi"
+---
+# No limits, so limit panels have no data for it.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: no-limits
+  namespace: red-test
+  labels:
+    app: no-limits
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: no-limits
+  template:
+    metadata:
+      labels:
+        app: no-limits
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+        - name: busy
+          image: alpine:3.23
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "while true; do i=0; while [ $i -lt 20000 ]; do i=$((i+1)); done; sleep 1; done"]
+          resources:
+            requests:
+              cpu: "10m"
+              memory: "16Mi"
+---
+# Two containers in one pod.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: multi-container
+  namespace: red-test
+  labels:
+    app: multi-container
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: multi-container
+  template:
+    metadata:
+      labels:
+        app: multi-container
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+        - name: app
+          image: alpine:3.23
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "while true; do i=0; while [ $i -lt 20000 ]; do i=$((i+1)); done; sleep 1; done"]
+          resources:
+            requests:
+              cpu: "20m"
+              memory: "16Mi"
+            limits:
+              cpu: "200m"
+              memory: "64Mi"
+        - name: sidecar
+          image: alpine:3.23
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "while true; do sleep 3600; done"]
+          resources:
+            requests:
+              cpu: "10m"
+              memory: "16Mi"
+            limits:
+              cpu: "50m"
+              memory: "32Mi"

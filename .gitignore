@@ -3,3 +3,7 @@
 
 # Claude Code personal settings
 .claude/settings.local.json
+
+# Test output
+dev/out/
+__pycache__/

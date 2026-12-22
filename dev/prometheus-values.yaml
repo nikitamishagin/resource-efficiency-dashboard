@@ -1,0 +1,15 @@
+# kube-prometheus-stack values for the local test cluster.
+grafana:
+  enabled: false # installed as a separate release, see grafana-values.yaml
+alertmanager:
+  enabled: false
+defaultRules:
+  create: false
+prometheus:
+  service:
+    type: NodePort
+    nodePort: 30090
+  prometheusSpec:
+    scrapeInterval: 30s
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
