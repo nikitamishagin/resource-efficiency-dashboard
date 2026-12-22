@@ -203,6 +203,38 @@ spec:
               cpu: "50m"
               memory: "32Mi"
 ---
+# Short work with long pauses: less than one CPU period per second, but throttled.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: periodic
+  namespace: red-test
+  labels:
+    app: periodic
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: periodic
+  template:
+    metadata:
+      labels:
+        app: periodic
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+        - name: periodic
+          image: alpine:3.23
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "while true; do i=0; while [ $i -lt 5000 ]; do i=$((i+1)); done; sleep 20; done"]
+          resources:
+            requests:
+              cpu: "10m"
+              memory: "16Mi"
+            limits:
+              cpu: "50m"
+              memory: "32Mi"
+---
 # No limits, so limit panels have no data for it.
 apiVersion: apps/v1
 kind: Deployment

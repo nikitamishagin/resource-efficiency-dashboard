@@ -112,7 +112,7 @@ $$
 
 where:
 
-- $ x $ — the throttling value;
+- $ x $ — the throttling value: the share of throttled CPU periods among all CPU periods, from 0 to 1;
 - $ L $ — the asymptotic value of the function ($ x \to \infty $);
 - $ L_1 $, $ L_2 $ — the shares of total saturation responsible for the fast and slow components;
 - $ k_1 $, $ k_2 $ — the rate coefficients (the larger $ k $, the faster the growth).
