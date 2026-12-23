@@ -18,7 +18,8 @@ from concurrent.futures import ThreadPoolExecutor
 
 NAMESPACE = "red-test"
 WORKLOADS = [
-    "alpine", "nginx-alpine", "redis", "fake-load", "throttled", "periodic", "no-limits", "multi-container"
+    "alpine", "nginx-alpine", "redis", "fake-load", "throttled", "periodic", "steady", "no-limits",
+    "multi-container"
 ]
 SCOPES = {"all": ".+", **{name: f"{name}-.+" for name in WORKLOADS}}
 # (workload, panel id, refId) without data by design: no-limits has no limits to compare with,

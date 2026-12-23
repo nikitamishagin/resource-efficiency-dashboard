@@ -102,33 +102,43 @@ In the following cases we cannot draw reliable conclusions about CPU limits:
 - the container uses less CPU than the configured limit and does not experience throttling;
 - the process is throttled for a significant portion of its runtime (>40%).
 
-So for the first case, rely on average CPU usage. For the second case, you should substantially increase the limit.
+So for the first case, rely on CPU usage with a small margin. For the second case, you should increase the limit in
+several steps.
 
 To address this, the following formula was used:
 
 $$
-y(x) = L_1 \bigl(1 - e^{-k_1 x}\bigr) + L_2 \bigl(1 - e^{-k_2 x}\bigr), \qquad L_1 + L_2 = L
+y(x) = B + \max(L - B,\ 0) \bigl(1 - e^{-1000 x}\bigr) + 2L \bigl(1 - e^{-x}\bigr), \qquad B = \max(1.2\,u,\ 10m)
 $$
 
 where:
 
 - $ x $ — the throttling value: the share of throttled CPU periods among all CPU periods, from 0 to 1;
-- $ L $ — the asymptotic value of the function ($ x \to \infty $);
-- $ L_1 $, $ L_2 $ — the shares of total saturation responsible for the fast and slow components;
-- $ k_1 $, $ k_2 $ — the rate coefficients (the larger $ k $, the faster the growth).
+- $ u $ — the CPU usage;
+- $ L $ — the current CPU limit;
+- $ B $ — the base value: the CPU usage with a 20% margin, but at least 10m.
 
-The function models a process with two saturation stages: fast and slow. The first exponent provides a sharp start,
-while the second delivers a smooth approach to full saturation ($ L $).
+The 95th percentile over the selected period is used for both $ x $ and $ u $.
 
-A fast start is needed when throttling is present in the selected interval. That means estimating the limit by average
-consumption is incorrect, and the existing limit should be increased.
+The formula has three parts:
+
+- Without throttling, the result is the base value. The margin is needed because a container with a constant load is
+  heavily throttled when its limit is equal to its average usage.
+- The first exponent grows very fast. Even slight throttling means that estimating the limit by average consumption is
+  incorrect, so the result rises from the base value to the current limit.
+- The second exponent grows slowly and increases the limit in proportion to throttling. By about 10% at 5% throttling,
+  by 36% at 20% and by 126% at 100%.
+
+So when throttling is slight, the recommendation stays close to the current limit. This is the sign that the limit is
+well chosen.
 
 As a result, the dashboard uses a special approach to determining the limit and includes two additional panels.
 
 **Practical recommendations**
 
 When setting CPU limits for your containers, always check the throttling panel. If you don’t see throttling on the
-chart, be aware that the recommended value may be underestimated. If you see a very high throttling percentage, the
+chart, be aware that the recommended value may be underestimated, especially for containers with short bursts of work.
+The recommendation can drop to a value far below the current limit. If you see a very high throttling percentage, the
 value is ambiguous. In both cases, you will likely need to adjust the values again to arrive at a more accurate limit.
 The panel shows no data for containers that have had no CPU periods in the last 5 minutes, such as idle ones.
 
