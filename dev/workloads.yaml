@@ -235,6 +235,38 @@ spec:
               cpu: "50m"
               memory: "32Mi"
 ---
+# Constant load of many short tasks with a limit slightly above usage, so lightly throttled.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: steady
+  namespace: red-test
+  labels:
+    app: steady
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: steady
+  template:
+    metadata:
+      labels:
+        app: steady
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+        - name: steady
+          image: alpine:3.23
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "while true; do n=$((300+RANDOM%600)); i=0; while [ $i -lt $n ]; do i=$((i+1)); done; sleep 0.02; done"]
+          resources:
+            requests:
+              cpu: "80m"
+              memory: "16Mi"
+            limits:
+              cpu: "90m"
+              memory: "32Mi"
+---
 # No limits, so limit panels have no data for it.
 apiVersion: apps/v1
 kind: Deployment
