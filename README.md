@@ -1,117 +1,113 @@
 # Resource Efficiency Dashboard
 
----
+A Grafana dashboard that finds over-provisioned and throttled containers in Kubernetes and recommends CPU and RAM
+requests and limits for them. It needs only Prometheus metrics from cAdvisor and kube-state-metrics, with no operator or
+agent to install.
 
-## Project Description
-
-Resource Efficiency Dashboard is a Grafana dashboard designed to monitor resource utilization efficiency in Kubernetes
-clusters. The dashboard visualizes the relationship between requested and actually used resources (CPU and RAM) for
-containers, which allows optimizing resource allocation and reducing infrastructure costs.
+<img src="images/preview-2.png" alt="Resource recommendations table" width="100%">
 
 Source code, releases and issues are on [GitHub](https://github.com/nikitamishagin/resource-efficiency-dashboard).
 
-### Preview
+## Quick start
 
-<img src="images/preview-1.png" alt="Resource Efficiency Dashboard preview 1" width="100%">
+1. In Grafana, open **Dashboards > New > Import**.
+2. Enter the ID `24131` and click **Load**. The dashboard page is
+   [Resource Efficiency on grafana.com](https://grafana.com/grafana/dashboards/24131-resource-efficiency/).
+3. Select your Prometheus data source and click **Import**.
 
-<img src="images/preview-2.png" alt="Resource Efficiency Dashboard preview 2" width="100%">
+Alternatively, upload
+[`dashboard.json`](https://github.com/nikitamishagin/resource-efficiency-dashboard/blob/main/dashboard.json) from this
+repository on the same page.
 
-### What the Dashboard Shows
+## Requirements
 
-The dashboard provides the following information:
+Prometheus with these metrics:
 
-- **Resource Requests Usage**: Shows how efficiently the requested CPU and RAM resources are being used (in
-  percentages).
-- **Resource Limits Usage**: Displays how close containers are to their established limits. The gauges show the average
-  of per-container values and don't count containers without limits.
-- **Average Resource Idle Percentage**: Visualizes unused resources in the selected namespace.
-- **Optimal Resource Ratio**: Calculates the ideal RAM to CPU ratio based on data for the selected time range.
-  Shows no data if the selected containers use no CPU.
-- **Resource Usage Graphs**: Show resource usage dynamics over time.
-- **Recommendations Table**: Compares current requests and limits with recommended values based on historical data.
+- cAdvisor (kubelet): `container_cpu_usage_seconds_total`, `container_cpu_cfs_periods_total`,
+  `container_cpu_cfs_throttled_periods_total`, `container_memory_working_set_bytes`;
+- kube-state-metrics: `kube_pod_info`, `kube_pod_container_info`, `kube_pod_owner`,
+  `kube_pod_container_resource_requests`, `kube_pod_container_resource_limits`.
 
-### Why This Information is Important for Kubernetes Users
+The [kube-prometheus-stack](https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-prometheus-stack)
+chart provides both. The throttling metrics exist only for containers with a CPU limit.
 
-This dashboard helps DevOps engineers and Kubernetes cluster administrators to:
+The dashboard is built with Grafana 12.3.1.
 
-1. **Optimize Costs**: Identify containers with excessive resource requests, which helps reduce infrastructure expenses.
-2. **Improve Stability**: Detect containers with insufficient resources that may cause performance issues.
-3. **Enhance Placement Density**: Optimize pod placement on cluster nodes.
-4. **Plan Scaling**: Obtain data for making decisions about cluster scaling needs.
-5. **Identify Anomalies**: Detect unusual resource usage patterns that may indicate problems in applications.
+## How recommendations are calculated
 
-### Importance of Setting Correct Resources for Containers
+Each recommendation is a percentile of the container's usage over the selected period, with a margin and a minimum:
 
-Setting correct resources (requests and limits) for containers in Kubernetes is critically important for several
-reasons:
+| Value       | Percentile of usage | Margin                            | Minimum |
+|-------------|---------------------|-----------------------------------|---------|
+| CPU request | 75th                | none                              | 10m     |
+| CPU limit   | 95th                | 20%, then adjusted for throttling | 10m     |
+| RAM request | 95th                | none                              | 10 MiB  |
+| RAM limit   | 98th                | 10%                               | 10 MiB  |
 
-- **Effective Scheduling**: The Kubernetes Scheduler uses request values to make decisions about pod placement on nodes.
-  Incorrect values can lead to suboptimal load distribution.
-- **Preventing Resource Contention**: Proper limits prevent situations where one container consumes all available node
-  resources, affecting the operation of other containers.
-- **Resource Conservation**: Excessive requests lead to inefficient cluster utilization and increased costs.
-- **Operational Stability**: Insufficient requests and limits can lead to unstable application performance, OOMKills,
-  and performance degradation.
-- **Predictability**: Correct resource values make system behavior more predictable and simplify autoscaling.
+CPU usage is a 5-minute rate, RAM usage is the working set. The table shows one row per owner and container, with the
+highest value among its pods. Containers without a CPU limit get no CPU limit recommendation.
 
-This dashboard provides the necessary metrics for making informed decisions when configuring container resources,
-contributing to more efficient use of the Kubernetes cluster and reducing operational costs.
+The CPU limit starts from the 95th percentile of CPU usage plus 20%. Even slight throttling raises it to the current
+limit, and more throttling raises it above. Without throttling, the usage data cannot show short bursts, so the
+recommendation may be too low: check the CPU Throttle Rate panel before you lower a limit. See
+[CPU limit formula](#cpu-limit-formula).
 
-### How is it different from Vertical Pod Autoscaler (VPA)?
+## What the dashboard shows
 
-At first glance, these tools look similar and seem to solve the same problem. In practice — not quite. The dashboard
-provides transparency, control, and well‑reasoned manual decisions based on history and context (including throttling
-and idle), whereas VPA automates choosing requests, but hides its logic and accounts worse for spikes and workload
-specifics. The dashboard shines when you care about manageability, cost, and working alongside HPA; VPA is convenient
-when you want “auto‑tuning” without manual analysis.
+<img src="images/preview-1.png" alt="Resource Efficiency Dashboard overview" width="100%">
 
-#### Comparison: Dashboard vs VPA
+- **Average CPU/RAM Requests Usage**: total usage of the selected containers as a share of their requests.
+- **Average CPU/RAM Limits Usage**: usage above the request as a share of the range from request to limit. It is
+  calculated for each container and then averaged. Containers without limits are not counted.
+- **Idle in the selected namespace**: the share of requested CPU and RAM that is not used, based on the 75th percentile
+  of usage. It covers the whole namespace and ignores the pod and container filters.
+- **Perfect resources ratio**: GiB of RAM per CPU core, based on the 75th percentile of usage. Shows no data if the
+  selected containers use no CPU.
+- **Using CPU/RAM Requests** and **Using CPU/RAM Limits**: the same values for each container over time.
+- **CPU Throttle Rate (%)**: the share of CPU periods in which the container was throttled. Shows no data for
+  containers that had no CPU periods in the last 5 minutes, such as idle ones.
+- **Resource recommendations by container parent**: current and recommended requests and limits for each owner and
+  container. Pods of a Deployment appear under their ReplicaSet.
 
-| Aspect                 | Resource Efficiency Dashboard                                                              | VPA                                                                                      |
-|------------------------|--------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|
-| Goal                   | Analytics, recommendations, and cost/efficiency control.                                   | Auto‑tuning requests based on observed load.                                             |
-| Control                | Full manual control; transparent “why so”.                                                 | Less manual control; recommendation logic is opaque.                                     |
-| HPA compatibility      | Easy to calibrate requests to an HPA target; predictable scaling.                          | Possible conflicts with HPA on CPU (especially utilization); requires careful strategy.  |
-| Peaks and throttling   | Dedicated panels for throttling/idle; warns about underestimated limits and CPU smoothing. | Tends to under‑recommend with smoothed metrics; sees short spikes worse.                 |
-| Limits                 | Gives context to choose limits and their relationship to requests.                         | Focuses on requests; limits stay on you.                                                 |
-| Cost/density           | Clearly shows over‑provisioning, idle, and savings potential.                              | Reduces over‑provisioning gradually, but without a clear savings picture.                |
-| Transparency and audit | Historical charts, quantile peaks, explainable recommendations.                            | Recommendations/decisions are less transparent; changes are harder to justify.           |
-| Risk of instability    | Low — changes are deliberate and tested.                                                   | Possible resource oscillations with variable load and noisy metrics.                     |
-| Speed of response      | Depends on people/process.                                                                 | Automatic, but can “chase” noise.                                                        |
-| Applicability          | Production‑critical services, strict SLOs, cost sensitivity.                               | Dev/staging, auxiliary services, or as a source of recommendations (without auto‑apply). |
-| Best pattern together  | Manual requests/limits tuning + HPA with a utilization target.                             | Recommendation‑only mode (off/only‑recommend) for hints, not auto‑apply.                 |
+## How to use the dashboard
 
----
+1. Select the namespace and the period (1d to 30d). Optionally, select pods and containers.
+2. Compare the current and recommended values in the table.
+3. Before you lower a CPU limit, check the CPU Throttle Rate panel.
+4. Change requests and limits in your manifests and check the dashboard again after a few days.
 
-## How to Use the Dashboard
+## Using it with HPA
 
-1. Select the desired namespace from the dropdown list.
-2. If necessary, refine the selection by specifying specific pods and/or containers.
-3. Analyze resource usage metrics for the selected period.
-4. Pay attention to the recommended resource values in the table at the bottom of the dashboard.
-5. Use the obtained information to adjust requests and limits in Kubernetes manifests.
+The HPA utilization target is measured against requests: with a target of 70%, HPA keeps average usage at about
+0.7 × requests per replica. Requests that are too low cause too many replicas, and requests that are too high cause too
+few, larger pods. Set requests with the dashboard first, then tune the HPA target. If throttling is high, raise the CPU
+limit; if containers are OOMKilled, raise memory requests and limits.
 
-### Not a bug — a feature!
+## Comparison with VPA
 
-When monitoring CPU consumption by containers in a Kubernetes cluster, there is an important nuance: the metric
-container_cpu_usage_seconds_total is a counter that shows how much CPU time a container has used.
-Because metrics are scraped at discrete intervals (typically every 30–60 seconds) and this counter is used with
-rate/irate, the resulting CPU usage graph is heavily smoothed. This means we have no visibility into short CPU spikes —
-the metric simply does not reflect them. Therefore, choosing optimal CPU limits can be tricky.
+The [Vertical Pod Autoscaler](https://kubernetes.io/docs/concepts/workloads/autoscaling/vertical-pod-autoscale/) sets
+requests automatically from usage history and, by default, scales limits in proportion to them, keeping the ratio you
+set. It runs its own components in the cluster and does not use CPU throttling. The dashboard needs only Prometheus: it
+shows current and recommended values, and you apply the changes. You can use it to choose initial requests and limits
+and the `minAllowed` and `maxAllowed` bounds for VPA. See [Dashboard and VPA in detail](#dashboard-and-vpa-in-detail).
 
-In the following cases we cannot draw reliable conclusions about CPU limits:
+## CPU limit formula
 
-- the container uses less CPU than the configured limit and does not experience throttling;
-- the process is throttled for a significant portion of its runtime (>40%).
+<details>
+<summary>Show the formula and its explanation</summary>
 
-So for the first case, rely on CPU usage with a small margin. For the second case, you should increase the limit in
-several steps.
+The metric `container_cpu_usage_seconds_total` is a counter of CPU time. Prometheus scrapes it at intervals (typically
+30 to 60 seconds), and the dashboard uses its 5-minute rate, so short CPU spikes are not visible. Usage alone cannot
+show the right limit in two cases:
 
-To address this, the following formula was used:
+- the container uses less CPU than its limit and is not throttled;
+- the container is throttled for a large part of its runtime (more than 40%).
 
-$$
-y(x) = B + \max(L - B,\ 0) \bigl(1 - e^{-1000 x}\bigr) + 2L \bigl(1 - e^{-x}\bigr), \qquad B = \max(1.2\,u,\ 10m)
-$$
+In the first case, rely on CPU usage with a small margin. In the second case, raise the limit in several steps.
+
+The recommended CPU limit is:
+
+$`y(x) = B + \max(L - B,\ 0) \bigl(1 - e^{-1000 x}\bigr) + 2L \bigl(1 - e^{-x}\bigr), \qquad B = \max(1.2\,u,\ 10m)`$
 
 where:
 
@@ -132,37 +128,98 @@ The formula has three parts:
   by 36% at 20% and by 126% at 100%.
 
 So when throttling is slight, the recommendation stays close to the current limit. This is the sign that the limit is
-well chosen.
+well chosen. Without throttling, the recommendation can drop far below the current limit, and it may be too low for
+containers with short bursts of work. With very high throttling, the value is uncertain. In both cases, you will likely
+need to adjust the limit again.
 
-As a result, the dashboard uses a special approach to determining the limit and includes two additional panels.
+The best limit is the smallest one at which throttling stays close to zero. Much depends on the application and its
+workload profile.
 
-**Practical recommendations**
+</details>
 
-When setting CPU limits for your containers, always check the throttling panel. If you don’t see throttling on the
-chart, be aware that the recommended value may be underestimated, especially for containers with short bursts of work.
-The recommendation can drop to a value far below the current limit. If you see a very high throttling percentage, the
-value is ambiguous. In both cases, you will likely need to adjust the values again to arrive at a more accurate limit.
-The panel shows no data for containers that have had no CPU periods in the last 5 minutes, such as idle ones.
+## Dashboard and VPA in detail
 
-Finding the smallest CPU limit at which throttling tends toward zero is the ideal scenario.
+<details>
+<summary>Show the comparison table</summary>
 
-Also keep in mind that much depends on your application inside the container and its workload profile.
+<table>
+  <tr>
+    <th>Aspect</th>
+    <th>Resource Efficiency Dashboard</th>
+    <th>VPA</th>
+  </tr>
+  <tr>
+    <td>What it does</td>
+    <td>Shows usage and recommends requests and limits. You apply them.</td>
+    <td>Sets requests from observed usage automatically, or only recommends them in <code>Off</code> mode.</td>
+  </tr>
+  <tr>
+    <td>Installation</td>
+    <td>Import into Grafana. Uses existing Prometheus metrics.</td>
+    <td>Recommender, updater and admission controller run in the cluster. Workloads are configured with
+      <code>VerticalPodAutoscaler</code> objects.</td>
+  </tr>
+  <tr>
+    <td>Limits</td>
+    <td>Separate recommendations for CPU limits (usage and throttling) and RAM limits.</td>
+    <td>By default (<code>controlledValues: RequestsAndLimits</code>) scales limits in proportion to requests and keeps
+      the ratio you set, so a bad ratio stays bad. <code>RequestsOnly</code> leaves limits unchanged.</td>
+  </tr>
+  <tr>
+    <td>Calculation</td>
+    <td>Percentiles of usage over the selected period, see
+      <a href="#how-recommendations-are-calculated">How recommendations are calculated</a>.</td>
+    <td>Decaying histograms of usage with a 24h half-life. The target is the 90th percentile plus a 15% margin, at
+      least 25m CPU and 250 MiB memory per pod.</td>
+  </tr>
+  <tr>
+    <td>Where to see results</td>
+    <td>A table of current and recommended values, and charts of usage over time.</td>
+    <td>The <code>status.recommendation</code> field of the VPA object: target, lower and upper bounds.</td>
+  </tr>
+  <tr>
+    <td>Spikes and throttling</td>
+    <td>Uses 5-minute rates, so short spikes are smoothed. Uses throttling for the CPU limit.</td>
+    <td>Fetches usage every minute. Does not use throttling. Raises memory after an OOM kill (×1.2, at least
+      100 MiB more).</td>
+  </tr>
+  <tr>
+    <td>Applying changes</td>
+    <td>You change the manifests and roll them out.</td>
+    <td><code>Recreate</code> (default) evicts pods through the Eviction API and respects PodDisruptionBudgets.
+      <code>InPlaceOrRecreate</code> (GA in VPA 1.6, Kubernetes 1.33+) resizes pods in place when possible.</td>
+  </tr>
+  <tr>
+    <td>Node size</td>
+    <td>You see the values before you apply them.</td>
+    <td>A recommendation can exceed the node size or quota and leave pods Pending. <code>maxAllowed</code> caps
+      it.</td>
+  </tr>
+  <tr>
+    <td>HPA</td>
+    <td>Set requests first, then tune the HPA target.</td>
+    <td>Should not be used with HPA on the same CPU or memory metric. Can be combined with HPA on other metrics.</td>
+  </tr>
+  <tr>
+    <td>Using both</td>
+    <td>Choose initial requests and limits and the <code>minAllowed</code> and <code>maxAllowed</code> bounds.</td>
+    <td>Run in <code>Off</code> mode as a second source of recommendations.</td>
+  </tr>
+</table>
 
-### Integration with Horizontal Pod Autoscaler (HPA)
+VPA values are defaults from the
+[VPA documentation](https://github.com/kubernetes/autoscaler/tree/master/vertical-pod-autoscaler/docs) and may differ
+between versions. See also the [known limitations][vpa-limits] page.
 
-If you use HPA, consider not only the dashboard’s recommendations but also the HPA scaling thresholds. Below are a few
-tips on how to use them together.
+[vpa-limits]: https://github.com/kubernetes/autoscaler/blob/master/vertical-pod-autoscaler/docs/known-limitations.md
 
-With target = 70%, HPA tends to drive average usage to ≈ 0.7 × requests per replica. Therefore:
+</details>
 
-- If you set requests too low, the utilization metric will be inflated and HPA will overinflate the replica count.
-- If you set requests too high, utilization will drop — you’ll get fewer replicas and “fat” pods.
+## Contributing and license
 
-First, calibrate requests using the dashboard’s metrics (stable average and quantile peaks), then set the target
-(typically 60–75% for CPU, 60–80% for memory) and validate HPA’s behavior.
+Contributions are welcome, see
+[CONTRIBUTING.md](https://github.com/nikitamishagin/resource-efficiency-dashboard/blob/main/CONTRIBUTING.md). The
+dashboard is licensed under the
+[Apache License 2.0](https://github.com/nikitamishagin/resource-efficiency-dashboard/blob/main/LICENSE).
 
-- If you see frequent up-scales without actual overload, increase the container’s requests or the HPA target.
-- If CPU throttling is high, increase the CPU limit (and requests if sustained real peaks are present).
-- If you observe OOM/pressure, increase memory requests/limits, or lower the target for memory.
-
-Revisit the values after several days with different load profiles (weekdays/weekends).
+If the dashboard helps you, a star on GitHub is appreciated.
