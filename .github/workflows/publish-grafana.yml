@@ -1,0 +1,45 @@
+name: Publish to grafana.com
+
+on:
+  release:
+    types: [released]
+  pull_request:
+    paths:
+      - dashboard.json
+      - README.md
+      - images/**
+      - dev/check_static.py
+      - .github/workflows/publish-grafana.yml
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Only show what would change
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency: publish-grafana-${{ github.event.pull_request.number || 'publish' }}
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check dashboard.json
+        run: python3 dev/check_static.py
+      - name: Remove images from the README # the page shows them as screenshots
+        run: sed -e '/^### Preview$/d' -e '/^<img /d' README.md > "$RUNNER_TEMP/README.md"
+      - uses: moonD4rk/publish-grafana@d015d569bc2276ee757da3a77bded2fd26b509b7 # v1.0.0
+        with:
+          token: ${{ secrets.GRAFANA_COM_TOKEN }}
+          dashboard-id: 24131
+          dashboard-file: dashboard.json
+          readme-file: ${{ runner.temp }}/README.md
+          screenshots: |
+            images/preview-1.png
+            images/preview-2.png
+          dry-run: ${{ inputs.dry-run }} # empty on a release, which publishes, and in a pull request, which only previews

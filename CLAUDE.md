@@ -11,6 +11,8 @@ A Grafana dashboard that compares requested and used CPU/RAM of Kubernetes conta
 - Keep the uid `resource-efficiency`, `"id": null`, and no top-level `version` field.
 - `$pod` and `$container` are multi-value with an "All" option, so match them with `=~`.
 - If a change alters what a panel shows or how a recommendation is calculated, update `README.md` too.
+- `README.md` is also published to grafana.com without images. Put each image on its own line as `<img ...>`, and do not
+  use LaTeX.
 - For PromQL and dashboard JSON questions, use the `grafana-core` skills.
 
 ## Definition of done

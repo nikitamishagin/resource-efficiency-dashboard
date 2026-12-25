@@ -47,6 +47,15 @@ It validates the JSON, imports the dashboard, runs every panel query for each te
 `dev/out/`. Look at the images to make sure that the panels are displayed correctly. After a fresh installation, the
 script waits a few minutes for the first metrics.
 
+## Releasing
+
+Publishing a GitHub release updates
+the [dashboard page](https://grafana.com/grafana/dashboards/24131-resource-efficiency/)
+on grafana.com: the dashboard, the README without images, and the screenshots from `images/`. Pre-releases are skipped.
+In pull requests, the same workflow only shows what would change.
+
+To publish without a release, run the `Publish to grafana.com` workflow in the Actions tab with `dry-run` switched off.
+
 ## Claude Code
 
 The repository includes a configuration for [Claude Code](https://claude.com/claude-code): project rules in `CLAUDE.md`,

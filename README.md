@@ -8,6 +8,8 @@ Resource Efficiency Dashboard is a Grafana dashboard designed to monitor resourc
 clusters. The dashboard visualizes the relationship between requested and actually used resources (CPU and RAM) for
 containers, which allows optimizing resource allocation and reducing infrastructure costs.
 
+Source code, releases and issues are on [GitHub](https://github.com/nikitamishagin/resource-efficiency-dashboard).
+
 ### Preview
 
 <img src="images/preview-1.png" alt="Resource Efficiency Dashboard preview 1" width="100%">
@@ -113,12 +115,12 @@ $$
 
 where:
 
-- $ x $ — the throttling value: the share of throttled CPU periods among all CPU periods, from 0 to 1;
-- $ u $ — the CPU usage;
-- $ L $ — the current CPU limit;
-- $ B $ — the base value: the CPU usage with a 20% margin, but at least 10m.
+- $x$ — the throttling value: the share of throttled CPU periods among all CPU periods, from 0 to 1;
+- $u$ — the CPU usage;
+- $L$ — the current CPU limit;
+- $B$ — the base value: the CPU usage with a 20% margin, but at least 10m.
 
-The 95th percentile over the selected period is used for both $ x $ and $ u $.
+The 95th percentile over the selected period is used for both $x$ and $u$.
 
 The formula has three parts:
 
