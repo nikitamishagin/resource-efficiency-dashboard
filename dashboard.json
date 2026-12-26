@@ -1115,7 +1115,9 @@
             "footer": {
               "reducers": []
             },
-            "inspect": false
+            "inspect": false,
+            "wrapHeaderText": true,
+            "wrapText": true
           },
           "mappings": [],
           "thresholds": {
@@ -1238,6 +1240,30 @@
               {
                 "id": "unit",
                 "value": "bytes"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^(Current|Recommended) /"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 120
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "owner_kind"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 110
               }
             ]
           }
@@ -1408,14 +1434,14 @@
               "owner_name": 3
             },
             "renameByName": {
-              "Value #A": "Current CPU Requests",
-              "Value #B": "Recommended CPU Requests",
-              "Value #C": "Current RAM Requests",
-              "Value #D": "Recommended RAM Requests",
-              "Value #E": "Current CPU Limits",
-              "Value #F": "Recommended CPU Limits",
-              "Value #G": "Current RAM Limits",
-              "Value #H": "Recommended RAM Limits",
+              "Value #A": "Current CPU\u00a0Requests",
+              "Value #B": "Recommended CPU\u00a0Requests",
+              "Value #C": "Current RAM\u00a0Requests",
+              "Value #D": "Recommended RAM\u00a0Requests",
+              "Value #E": "Current CPU\u00a0Limits",
+              "Value #F": "Recommended CPU\u00a0Limits",
+              "Value #G": "Current RAM\u00a0Limits",
+              "Value #H": "Recommended RAM\u00a0Limits",
               "container": "Container",
               "owner_kind": "Kind",
               "owner_name": "Owner",
