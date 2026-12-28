@@ -338,3 +338,41 @@ spec:
             limits:
               cpu: "50m"
               memory: "32Mi"
+---
+# OOM killed every ~11 minutes, so the RAM limit recommendation uses the current limit.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: oom
+  namespace: red-test
+  labels:
+    app: oom
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: oom
+  template:
+    metadata:
+      labels:
+        app: oom
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+        - name: oom
+          image: alpine:3.23
+          imagePullPolicy: IfNotPresent
+          command:
+            - sh
+            - -c
+            - |
+              end=$(($(date +%s) + 660))
+              while [ "$(date +%s)" -lt "$end" ]; do i=0; while [ $i -lt 20000 ]; do i=$((i+1)); done; sleep 1; done
+              head -c 67108864 /dev/zero | tail
+          resources:
+            requests:
+              cpu: "10m"
+              memory: "16Mi"
+            limits:
+              cpu: "200m"
+              memory: "32Mi"
