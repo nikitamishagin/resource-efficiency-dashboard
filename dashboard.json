@@ -76,7 +76,7 @@
       }
     ]
   },
-  "description": "This dashboard shows how efficiently requested resources are used in a Kubernetes cluster.",
+  "description": "A Grafana dashboard that finds over-provisioned and throttled containers in Kubernetes and recommends CPU and RAM requests and limits for them.",
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 0,
@@ -791,7 +791,7 @@
       "fieldConfig": {
         "defaults": {
           "color": {
-            "mode": "continuous-YlRd"
+            "mode": "continuous-GrYlRd"
           },
           "custom": {
             "axisBorderShow": false,
@@ -832,6 +832,8 @@
           },
           "fieldMinMax": false,
           "mappings": [],
+          "max": 100,
+          "min": 0,
           "thresholds": {
             "mode": "absolute",
             "steps": [
