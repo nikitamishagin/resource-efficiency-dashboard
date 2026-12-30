@@ -38,12 +38,12 @@ The dashboard is built with Grafana 12.3.1.
 
 Each recommendation is based on the container's usage over the selected period, with a margin and a minimum:
 
-| Value       | Usage           | Margin                            | Minimum |
-|-------------|-----------------|-----------------------------------|---------|
-| CPU request | 75th percentile | none                              | 10m     |
-| CPU limit   | 95th percentile | 20%, then adjusted for throttling | 10m     |
-| RAM request | 95th percentile | none                              | 10 MiB  |
-| RAM limit   | peak            | 20%, more after an OOM kill       | 10 MiB  |
+| Value       | Usage           | Margin                                                         | Minimum |
+|-------------|-----------------|----------------------------------------------------------------|---------|
+| CPU request | 75th percentile | none                                                           | 10m     |
+| CPU limit   | 95th percentile | 20%, then adjusted for throttling                              | 10m     |
+| RAM request | 95th percentile | none                                                           | 10 MiB  |
+| RAM limit   | peak            | 2% to 25%, by variability; 125% of the limit after an OOM kill | 10 MiB  |
 
 CPU usage is a 5-minute rate, RAM usage is the working set. The table shows one row per owner and container, with the
 highest value among its pods. Containers without a CPU limit get no CPU limit recommendation.
@@ -53,9 +53,11 @@ limit, and more throttling raises it above. Without throttling, the usage data c
 recommendation may be too low: check the CPU Throttle Rate panel before you lower a limit. See
 [CPU limit formula](#cpu-limit-formula).
 
-The RAM limit is the peak working set plus 20%, but at least 10 MiB. A container that is OOM killed cannot use more
-than its limit, so its peak does not show how much memory it needs. If the container was OOM killed and restarted during
-the period, the recommendation is at least 1.25 × the current limit. See [RAM limit formula](#ram-limit-formula).
+The RAM limit is the peak working set plus a margin that depends on how much memory use varies: 2% for stable use,
+up to 25% for use that swings from near zero to the peak. The result is at least 10 MiB. Choose a period that covers
+the full cycle of the workload, such as a week for weekly jobs. A container that is OOM killed cannot use more than its
+limit, so its peak does not show how much memory it needs. If the container was OOM killed and restarted during the
+period, the recommendation is 1.25 × the current limit. See [RAM limit formula](#ram-limit-formula).
 
 ## What the dashboard shows
 
@@ -153,13 +155,21 @@ not a typical one, and the recommendation uses the peak working set.
 The recommended RAM limit is:
 
 $
-`y = \begin{cases} \max(B,\ 1.25\,L) & \text{if the container was OOM killed} \\ B & \text{otherwise} \end{cases}, \qquad B = \max(1.2\,m,\ 10\ \text{MiB})`$
+`y = \begin{cases} \max(1.25\,L,\ 10\ \text{MiB}) & \text{if the container was OOM killed} \\ \max\bigl(M\,(1.02 + 0.23\,v),\ 10\ \text{MiB}\bigr) & \text{otherwise} \end{cases}, \qquad v = \frac{M - P_5}{M}`$
 
 where:
 
-- $m$ — the peak working set over the selected period;
-- $L$ — the current memory limit;
-- $B$ — the base value: the peak working set with a 20% margin, but at least 10 MiB.
+- $M$ — the peak working set over the selected period;
+- $P_5$ — the 5th percentile of the working set over the selected period;
+- $v$ — the variability, from 0 for stable memory use to 1 for use that swings from zero to the peak;
+- $L$ — the current memory limit.
+
+The peak is measured over the whole period, so it already includes the ups and downs of memory use, and the margin does
+not have to predict them. It covers what the data misses: spikes shorter than the scrape interval. Such spikes are
+more likely when memory use changes a lot, so the margin grows linearly with the variability, from 2% for stable use
+to 25% for use that swings from zero to the peak. The 5th percentile is used instead of the minimum, so that the low
+memory use right after a container starts does not count. This works only if the period covers the full cycle of the
+workload: a job that runs once a week needs a period of at least 7 days.
 
 A container counts as OOM killed when `kube_pod_container_status_last_terminated_reason` has the reason `OOMKilled`
 during the period and `kube_pod_container_status_restarts_total` increased in the period. The second condition skips
@@ -167,9 +177,9 @@ containers whose last OOM kill happened before the period.
 
 The peak working set does not show how much memory an OOM-killed container needs: its usage never went above the
 limit, and the spike before the kill is usually shorter than the scrape interval, so Prometheus does not record it.
-That is why the recommendation is raised to at least 1.25 × the current limit. If the container is OOM killed again
+That is why the recommendation is 1.25 × the current limit, whatever the peak. If the container is OOM killed again
 after you apply it, the next recommendation is raised by another 25%. Containers without a memory limit always get the
-base value.
+formula for containers that were not OOM killed.
 
 After a restart, the old and new containers of the same pod have separate working set series for a short time. The
 dashboard takes the maximum of them, not the sum, so their memory is not added together.

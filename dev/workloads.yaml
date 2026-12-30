@@ -130,7 +130,7 @@ spec:
       port: 6379
       targetPort: 6379
 ---
-# Steady CPU and memory load above requests.
+# CPU load above requests; unstable memory: a random size from 5 to 40 MiB every 30 s.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -148,21 +148,18 @@ spec:
       labels:
         app: fake-load
     spec:
+      terminationGracePeriodSeconds: 1
       containers:
         - name: fake-load
-          image: alpine:3.20
+          image: alpine:3.23
           imagePullPolicy: IfNotPresent
-          command: ["/bin/sh", "-c"]
-          args:
+          command:
+            - sh
+            - -c
             - |
-              set -eu
-              apk add --no-cache stress-ng >/dev/null
-              echo "Starting ~40m CPU and 40Mi memory load"
-              while true; do
-                stress-ng --cpu 1 --cpu-load 4 --vm 1 --vm-bytes 40M --vm-keep --timeout 60s
-                echo "Pause 30s"
-                sleep 30
-              done
+              mem() { dd if=/dev/zero of=/dev/shm/m bs=64k count=$1 conv=notrunc 2>/dev/null; truncate -s $(($1 * 65536)) /dev/shm/m; }
+              while true; do mem $(((5 + RANDOM % 36) * 16)); sleep 30; done &
+              while true; do i=0; while [ $i -lt 20000 ]; do i=$((i+1)); done; sleep 1; done
           resources:
             requests:
               cpu: "30m"
@@ -204,6 +201,7 @@ spec:
               memory: "32Mi"
 ---
 # Short work with long pauses: less than one CPU period per second, but throttled.
+# Periodic memory: 2 MiB idle, 25 MiB for 30 s every 2 minutes.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -226,7 +224,13 @@ spec:
         - name: periodic
           image: alpine:3.23
           imagePullPolicy: IfNotPresent
-          command: ["sh", "-c", "while true; do i=0; while [ $i -lt 5000 ]; do i=$((i+1)); done; sleep 20; done"]
+          command:
+            - sh
+            - -c
+            - |
+              mem() { dd if=/dev/zero of=/dev/shm/m bs=64k count=$1 conv=notrunc 2>/dev/null; truncate -s $(($1 * 65536)) /dev/shm/m; }
+              while true; do mem 400; sleep 30; mem 32; sleep 90; done &
+              while true; do i=0; while [ $i -lt 5000 ]; do i=$((i+1)); done; sleep 20; done
           resources:
             requests:
               cpu: "10m"
@@ -236,6 +240,7 @@ spec:
               memory: "32Mi"
 ---
 # Constant load of many short tasks with a limit slightly above usage, so lightly throttled.
+# Stable memory: 30 MiB +- 0.5 MiB, above the request.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -258,14 +263,20 @@ spec:
         - name: steady
           image: alpine:3.23
           imagePullPolicy: IfNotPresent
-          command: ["sh", "-c", "while true; do n=$((300+RANDOM%600)); i=0; while [ $i -lt $n ]; do i=$((i+1)); done; sleep 0.02; done"]
+          command:
+            - sh
+            - -c
+            - |
+              mem() { dd if=/dev/zero of=/dev/shm/m bs=64k count=$1 conv=notrunc 2>/dev/null; truncate -s $(($1 * 65536)) /dev/shm/m; }
+              while true; do mem $((472 + RANDOM % 17)); sleep 30; done &
+              while true; do n=$((300+RANDOM%600)); i=0; while [ $i -lt $n ]; do i=$((i+1)); done; sleep 0.02; done
           resources:
             requests:
               cpu: "80m"
               memory: "16Mi"
             limits:
               cpu: "90m"
-              memory: "32Mi"
+              memory: "64Mi"
 ---
 # No limits, so limit panels have no data for it.
 apiVersion: apps/v1
