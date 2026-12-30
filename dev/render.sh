@@ -15,7 +15,7 @@ render() { # path extra-query file
   echo "Rendered dev/out/$3"
 }
 
-render d "width=1920&height=2580&kiosk" dashboard.png &
+render d "width=1920&height=2930&kiosk" dashboard.png &
 first=$!
 render d-solo "width=1920&height=760&panelId=30" recommendations.png &
 second=$!
