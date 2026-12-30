@@ -23,11 +23,13 @@ WORKLOADS = [
 ]
 SCOPES = {"all": ".+", **{name: f"{name}-.+" for name in WORKLOADS}}
 # (workload, panel id, refId) without data by design: no-limits has no limits to compare with,
-# and the resources ratio (panel 12) and the CPU throttle rate (panel 32) can't be calculated
-# for idle workloads without CPU usage.
-EXPECTED_EMPTY = {("no-limits", panel, "A") for panel in (28, 29, 13, 14, 32)} | {
+# the resources ratio (panel 12) and the CPU throttle rate (panel 32) can't be calculated
+# for idle workloads without CPU usage, and only the oom workload is OOM killed.
+EXPECTED_EMPTY = {("no-limits", panel, "A") for panel in (28, 29, 13, 14, 32, 33)} | {
     ("no-limits", 30, ref) for ref in "EFG"
-} | {(workload, panel, "A") for workload in ("alpine", "nginx-alpine") for panel in (12, 32)}
+} | {(workload, panel, "A") for workload in ("alpine", "nginx-alpine") for panel in (12, 32)} | {
+    (workload, "OOM kills", "Anno") for workload in WORKLOADS if workload != "oom"
+}
 AUTH = "Basic " + base64.b64encode(b"admin:admin").decode()
 
 
@@ -73,7 +75,13 @@ def run(url, target, pod):
 def main():
     path = sys.argv[1] if len(sys.argv) > 1 else "dashboard.json"
     with open(path, encoding="utf-8") as file:
-        panels = json.load(file)["panels"]
+        dashboard = json.load(file)
+    # Annotation queries are checked as panels named after the annotation.
+    panels = dashboard["panels"] + [
+        {"id": a["name"], "title": a["name"], "targets": [a["target"]]}
+        for a in dashboard["annotations"]["list"]
+        if a.get("target", {}).get("expr")
+    ]
     url = grafana_url()
     jobs = [
         (scope, pod, panel, target)

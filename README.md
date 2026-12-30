@@ -27,7 +27,8 @@ Prometheus with these metrics:
   `container_cpu_cfs_throttled_periods_total`, `container_memory_working_set_bytes`;
 - kube-state-metrics: `kube_pod_info`, `kube_pod_container_info`, `kube_pod_owner`,
   `kube_pod_container_resource_requests`, `kube_pod_container_resource_limits`,
-  `kube_pod_container_status_restarts_total`, `kube_pod_container_status_last_terminated_reason`.
+  `kube_pod_container_status_restarts_total`, `kube_pod_container_status_last_terminated_reason`,
+  `kube_pod_container_status_last_terminated_timestamp`.
 
 The [kube-prometheus-stack](https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-prometheus-stack)
 chart provides both. The throttling metrics exist only for containers with a CPU limit.
@@ -73,6 +74,10 @@ period, the recommendation is 1.25 × the current limit. See [RAM limit formula]
 - **Using CPU/RAM Requests** and **Using CPU/RAM Limits**: the same values for each container over time.
 - **CPU Throttle Rate (%)**: the share of CPU periods in which the container was throttled. Shows no data for
   containers that had no CPU periods in the last 5 minutes, such as idle ones.
+- **RAM Limit and OOM Kills**: the memory limit of each workload and container over time. The line stays continuous
+  when pods are recreated, so a step shows a limit change; all ReplicaSets of a Deployment form one line. Red dashed
+  lines mark OOM kills at the exact termination time; hover the marker to see the container, pod and workload. Turn
+  the lines on and off with the **OOM kills** toggle at the top of the dashboard.
 - **Resource recommendations by container parent**: current and recommended requests and limits for each owner and
   container. Pods of a Deployment appear under their ReplicaSet.
 
@@ -80,7 +85,8 @@ period, the recommendation is 1.25 × the current limit. See [RAM limit formula]
 
 1. Select the namespace and the period (1d to 30d). Optionally, select pods and containers.
 2. Compare the current and recommended values in the table.
-3. Before you lower a CPU limit, check the CPU Throttle Rate panel.
+3. Before you lower a CPU limit, check the CPU Throttle Rate panel. Before you change a RAM limit, check the RAM Limit
+   and OOM Kills panel.
 4. Change requests and limits in your manifests and check the dashboard again after a few days.
 
 ## Using it with HPA

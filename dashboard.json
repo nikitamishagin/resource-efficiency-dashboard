@@ -73,6 +73,30 @@
           "type": "dashboard"
         },
         "type": "dashboard"
+      },
+      {
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "enable": true,
+        "filter": {
+          "exclude": false,
+          "ids": [
+            33
+          ]
+        },
+        "hide": false,
+        "iconColor": "red",
+        "name": "OOM kills",
+        "target": {
+          "expr": "(\n  max by (namespace, pod, container) (\n    kube_pod_container_status_last_terminated_timestamp{namespace=\"$namespace\", pod=~\"$pod\", container=~\"$container\"}\n  ) * 1000\n  and on (namespace, pod, container)\n  kube_pod_container_status_last_terminated_reason{namespace=\"$namespace\", pod=~\"$pod\", container=~\"$container\", reason=\"OOMKilled\"}\n)\n* on (namespace, pod) group_left (owner_name)\n(\n  label_replace(\n    kube_pod_owner{namespace=\"$namespace\", pod=~\"$pod\", owner_kind=\"ReplicaSet\"},\n    \"owner_name\", \"$1\", \"owner_name\", \"(.+)-[a-z0-9]+\"\n  )\n  or\n  kube_pod_owner{namespace=\"$namespace\", pod=~\"$pod\", owner_kind!=\"ReplicaSet\"}\n)",
+          "interval": "1m",
+          "refId": "Anno"
+        },
+        "textFormat": "Pod: {{pod}}<br>Workload: {{owner_name}}",
+        "titleFormat": "OOM killed: {{container}}",
+        "useValueForTime": true
       }
     ]
   },
@@ -1102,6 +1126,111 @@
         "type": "prometheus",
         "uid": "${datasource}"
       },
+      "description": "Memory limit of each workload container over time. Steps show limit changes, including those made by recreating pods. Dashed vertical lines mark OOM kills (the OOM kills annotation).",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 50,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "stepAfter",
+            "lineStyle": {
+              "fill": "solid"
+            },
+            "lineWidth": 2,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "showValues": false,
+            "spanNulls": 300000,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "fieldMinMax": false,
+          "mappings": [],
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          },
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 46
+      },
+      "id": 33,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "pluginVersion": "12.3.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "max by (namespace, owner_name, container) (\n  kube_pod_container_resource_limits{namespace=\"$namespace\", pod=~\"$pod\", container=~\"$container\", resource=\"memory\", unit=\"byte\"}\n  * on (namespace, pod) group_left (owner_name)\n  (\n    label_replace(\n      kube_pod_owner{namespace=\"$namespace\", pod=~\"$pod\", owner_kind=\"ReplicaSet\"},\n      \"owner_name\", \"$1\", \"owner_name\", \"(.+)-[a-z0-9]+\"\n    )\n    or\n    kube_pod_owner{namespace=\"$namespace\", pod=~\"$pod\", owner_kind!=\"ReplicaSet\"}\n  )\n)",
+          "legendFormat": "{{owner_name}}/{{container}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "RAM Limit and OOM Kills",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
       "description": "Current and recommended resource requests and limits on containers.",
       "fieldConfig": {
         "defaults": {
@@ -1299,7 +1428,7 @@
         "h": 20,
         "w": 24,
         "x": 0,
-        "y": 46
+        "y": 55
       },
       "id": 30,
       "options": {
